@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import './Chatbot.css';
 
-// Simple bot response logic
+// Simple bot response logic (can be expanded)
 const getBotResponse = (userInput) => {
   const lowerCaseInput = userInput.toLowerCase();
   if (lowerCaseInput.includes('hello') || lowerCaseInput.includes('hi')) {
@@ -17,18 +17,17 @@ const getBotResponse = (userInput) => {
 
 const Chatbot = () => {
   const [messages, setMessages] = useState([
-    { id: 1, text: 'Hello! I am a friendly chatbot. How can I assist you?', sender: 'bot' }
+    { id: 1, type: 'text', content: 'Hello! Send me a message or an image.', sender: 'bot' }
   ]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
 
-  // Function to scroll to the bottom of the message list
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // Scroll to bottom whenever messages change
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
@@ -37,27 +36,56 @@ const Chatbot = () => {
     e.preventDefault();
     if (inputValue.trim() === '') return;
 
-    // Add user message to the list
     const newUserMessage = {
-      id: messages.length + 1,
-      text: inputValue,
+      id: Date.now(),
+      type: 'text',
+      content: inputValue,
       sender: 'user',
     };
     setMessages(prevMessages => [...prevMessages, newUserMessage]);
     setInputValue('');
     setIsLoading(true);
 
-    // Simulate bot thinking and responding
     setTimeout(() => {
       const botResponseText = getBotResponse(inputValue);
       const newBotMessage = {
-        id: messages.length + 2,
-        text: botResponseText,
+        id: Date.now() + 1,
+        type: 'text',
+        content: botResponseText,
         sender: 'bot',
       };
       setMessages(prevMessages => [...prevMessages, newBotMessage]);
       setIsLoading(false);
-    }, 1500); // 1.5 second delay
+    }, 1500);
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const newUserMessage = {
+        id: Date.now(),
+        type: 'image',
+        content: reader.result, // base64 string
+        sender: 'user',
+      };
+      setMessages(prevMessages => [...prevMessages, newUserMessage]);
+      setIsLoading(true);
+
+      setTimeout(() => {
+        const newBotMessage = {
+          id: Date.now() + 1,
+          type: 'text',
+          content: 'Nice image! What else can I help with?',
+          sender: 'bot',
+        };
+        setMessages(prevMessages => [...prevMessages, newBotMessage]);
+        setIsLoading(false);
+      }, 1500);
+    };
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -67,14 +95,33 @@ const Chatbot = () => {
       </div>
       <div className="chatbot-messages">
         {messages.map((message) => (
-          <div key={message.id} className={`message ${message.sender}`}>
-            {message.text}
+          <div key={message.id} className={`message ${message.sender} ${message.type === 'image' ? 'image-message' : ''}`}>
+            {message.type === 'text' ? (
+              message.content
+            ) : (
+              <img src={message.content} alt="User upload" className="message-image" />
+            )}
           </div>
         ))}
         {isLoading && <div className="message bot typing-indicator"><span></span><span></span><span></span></div>}
         <div ref={messagesEndRef} />
       </div>
       <form className="chatbot-input-form" onSubmit={handleSendMessage}>
+        <button
+          type="button"
+          className="attachment-button"
+          onClick={() => fileInputRef.current.click()}
+          aria-label="Attach file"
+        >
+          📎
+        </button>
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleImageChange}
+          accept="image/*"
+          style={{ display: 'none' }}
+        />
         <input
           type="text"
           value={inputValue}
